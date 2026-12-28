@@ -60,7 +60,9 @@ export default function CepModal() {
           const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`)
           const data = await res.json()
           const cepRaw = data.address?.postcode?.replace(/\D/g, '') || ''
-          const cidade = data.address?.city || data.address?.town || data.address?.village || ''
+          const municipio = data.address?.city || data.address?.town || data.address?.village || ''
+          const uf = data.address?.['ISO3166-2-lvl4']?.split('-')[1]
+          const cidade = municipio && uf ? `${municipio}, ${uf}` : municipio
           if (cidade) {
             setCep(cepRaw ? cepRaw.slice(0, 5) + '-' + cepRaw.slice(5) : '')
             setFeedback({ msg: `✓ ${cidade} localizado!`, tipo: 'success' })

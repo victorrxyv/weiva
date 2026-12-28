@@ -3,47 +3,31 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import ProductCard from '../components/ProductCard.jsx'
 import NavMobileBottom from '../components/NavMobileBottom.jsx'
+import AvisoVitrine from '../components/AvisoVitrine.jsx'
+import { useVitrine } from '../contexts/VitrineContext.jsx'
+import { CATEGORIAS, FORMAS, TIPOS, naCategoria } from '../dados/categorias.js'
 
 const CHIPS = [
-  { id: 'todos',        label: 'Todos',        icon: 'dashboard' },
-  { id: 'ofertas',      label: 'Ofertas',      icon: 'local_fire_department' },
-  { id: 'analgésicos',  label: 'Analgésicos',  icon: 'medication' },
-  { id: 'antibióticos', label: 'Antibióticos', icon: 'vaccines' },
-  { id: 'vitaminas',    label: 'Vitaminas',    icon: 'nutrition' },
-  { id: 'cosméticos',   label: 'Cosméticos',   icon: 'face' },
-  { id: 'higiene',      label: 'Higiene',      icon: 'sanitizer' },
-  { id: 'bebê',         label: 'Bebê',         icon: 'child_care' },
+  { id: 'todos',   label: 'Todos',   icon: 'dashboard' },
+  { id: 'ofertas', label: 'Ofertas', icon: 'local_fire_department' },
+  ...CATEGORIAS,
 ]
 
-const ORDENAR = ['Mais relevantes', 'Menor preço', 'Maior preço', 'Mais vendidos']
+const ORDENAR = ['Mais recentes', 'Menor preço', 'Maior preço']
 
-const FARMACIAS = [
-  { id: 'pague-menos', label: 'Pague Menos' },
-  { id: 'drogasil',    label: 'Drogasil' },
-  { id: 'droga-raia',  label: 'Droga Raia' },
-  { id: 'ultrafarma',  label: 'Ultrafarma' },
-  { id: 'panvel',      label: 'Panvel' },
-  { id: 'nissei',      label: 'Nissei' },
-]
-
-const IMG = 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSAk-HADJGkID3Pu51cerTLpBlqx16ecxfaEg&s'
-
-const PRODUTOS = Array.from({ length: 48 }, (_, i) => ({
-  id: i + 1, img: IMG,
-  marca: 'Genérico',
-  nome: 'Medicamento Genérico Nome Longo Que Pode Quebrar',
-  dosagem: 'c/ 24 cápsulas',
-  farmacia: 'Pague Menos',
-  preco: 18.30,
-  precoOriginal: i % 2 === 0 ? 22.90 : null,
-}))
+const FAIXAS = {
+  'Todos': [0, Infinity],
+  'Até R$ 20': [0, 20],
+  'R$ 20 – R$ 50': [20, 50],
+  'R$ 50 – R$ 100': [50, 100],
+  'Acima de R$ 100': [100, Infinity],
+}
 
 export default function CategoriaPage() {
   const [searchParams] = useSearchParams()
-  const catParam = searchParams.get('cat') || 'todos'
-  const [chipAtivo, setChipAtivo]         = useState(catParam)
-  const [busca, setBusca]                 = useState('')
-  const [ordenar, setOrdenar]             = useState('Mais relevantes')
+  const chipAtivo = searchParams.get('cat') || 'todos'
+  const { farmacias, produtos } = useVitrine()
+  const [ordenar, setOrdenar]             = useState(ORDENAR[0])
   const [filtroAberto, setFiltroAberto]   = useState(false)
   const [tipoFiltro, setTipoFiltro]       = useState('Todos')
   const [formaFiltro, setFormaFiltro]     = useState('Todos')
@@ -58,9 +42,17 @@ export default function CategoriaPage() {
     )
   }
 
-  const produtosFiltrados = PRODUTOS.filter(p =>
-    p.nome.toLowerCase().includes(busca.toLowerCase())
+  const [precoMin, precoMax] = FAIXAS[precoFiltro]
+  const produtosFiltrados = produtos.filter(p =>
+    naCategoria(p, chipAtivo)
+    && (tipoFiltro === 'Todos' || p.tipo === tipoFiltro)
+    && (formaFiltro === 'Todos' || p.forma === formaFiltro)
+    && (farmaciasFiltro.length === 0 || farmaciasFiltro.includes(p.farmaciaUid))
+    && p.preco >= precoMin && p.preco <= precoMax
+    && (!apenasDesconto || p.precoOriginal)
   )
+  if (ordenar === 'Menor preço') produtosFiltrados.sort((a, b) => a.preco - b.preco)
+  if (ordenar === 'Maior preço') produtosFiltrados.sort((a, b) => b.preco - a.preco)
 
   const temFiltroAtivo = tipoFiltro !== 'Todos' || formaFiltro !== 'Todos' || farmaciasFiltro.length > 0 || precoFiltro !== 'Todos' || apenasDesconto
 
@@ -84,7 +76,7 @@ export default function CategoriaPage() {
             <button
               key={c.id}
               className={`cat-chip ${chipAtivo === c.id ? 'ativo' : ''}`}
-              onClick={() => { setChipAtivo(c.id); navigate(`/categoria?cat=${c.id}`) }}
+              onClick={() => navigate(`/categoria?cat=${c.id}`, { replace: true })}
             >
               <span className="material-symbols-outlined">{c.icon}</span>
               {c.label}
@@ -115,9 +107,10 @@ export default function CategoriaPage() {
         {/* GRID */}
         <div className="cat-grid">
           {produtosFiltrados.map(p => (
-            <ProductCard key={p.id} {...p} to="/produto" />
+            <ProductCard key={p.id} {...p} />
           ))}
-          {produtosFiltrados.length === 0 && (
+          {produtos.length === 0 && <AvisoVitrine />}
+          {produtos.length > 0 && produtosFiltrados.length === 0 && (
             <div className="cat-vazio">
               <span className="material-symbols-outlined">search_off</span>
               <p>Nenhum produto encontrado</p>
@@ -141,7 +134,7 @@ export default function CategoriaPage() {
             <div className="filtro-secao">
               <h4>Farmácias</h4>
               <div className="filtro-farmacias-grid">
-                {FARMACIAS.map(f => (
+                {farmacias.map(f => (
                   <label
                     key={f.id}
                     className={`filtro-farmacia-chip ${farmaciasFiltro.includes(f.id) ? 'ativo' : ''}`}
@@ -151,7 +144,7 @@ export default function CategoriaPage() {
                       checked={farmaciasFiltro.includes(f.id)}
                       onChange={() => toggleFarmacia(f.id)}
                     />
-                    {f.label}
+                    {f.nome}
                   </label>
                 ))}
               </div>
@@ -176,7 +169,7 @@ export default function CategoriaPage() {
             {/* FAIXA DE PREÇO */}
             <div className="filtro-secao">
               <h4>Faixa de preço</h4>
-              {['Todos', 'Até R$ 20', 'R$ 20 – R$ 50', 'R$ 50 – R$ 100', 'Acima de R$ 100'].map(p => (
+              {Object.keys(FAIXAS).map(p => (
                 <label key={p} className={`filtro-label ${precoFiltro === p ? 'ativo' : ''}`}>
                   <input
                     type="radio" name="preco"
@@ -191,7 +184,7 @@ export default function CategoriaPage() {
             {/* TIPO DE MEDICAMENTO */}
             <div className="filtro-secao">
               <h4>Tipo de medicamento</h4>
-              {['Todos', 'Genérico', 'Similar', 'Referência'].map(t => (
+              {['Todos', ...TIPOS].map(t => (
                 <label key={t} className={`filtro-label ${tipoFiltro === t ? 'ativo' : ''}`}>
                   <input
                     type="radio" name="tipo"
@@ -206,7 +199,7 @@ export default function CategoriaPage() {
             {/* FORMA FARMACÊUTICA */}
             <div className="filtro-secao">
               <h4>Forma farmacêutica</h4>
-              {['Todos', 'Comprimido', 'Cápsula', 'Líquido', 'Pomada', 'Injetável'].map(f => (
+              {['Todos', ...FORMAS].map(f => (
                 <label key={f} className={`filtro-label ${formaFiltro === f ? 'ativo' : ''}`}>
                   <input
                     type="radio" name="forma"

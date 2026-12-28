@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
+import { useAuth } from '../contexts/AuthContext.jsx'
 import { useCart } from '../contexts/CartContext.jsx'
 
 const NAV_ITEMS = [
@@ -12,6 +13,7 @@ const NAV_ITEMS = [
 export default function NavMobileBottom() {
   const { pathname } = useLocation()
   const { totalItens } = useCart()
+  const { painel } = useAuth()
 
   function isAtivo(to) {
     const path = to.split('?')[0]
@@ -22,7 +24,7 @@ export default function NavMobileBottom() {
   return (
     <nav className="nav-mobile-bottom">
       {NAV_ITEMS.map(({ to, icon, label, badge }) => (
-        <Link key={to} to={to} className={isAtivo(to) ? 'nav-ativo' : ''}>
+        <Link key={to} to={to === '/perfil' && painel ? painel : to} className={isAtivo(to) ? 'nav-ativo' : ''}>
           <span className="nav-icon-wrap">
             <span className="material-symbols-outlined">{icon}</span>
             {badge && totalItens > 0 && (

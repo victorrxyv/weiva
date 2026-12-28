@@ -4197,3 +4197,130 @@ button.login:hover { transform: scale(1.05); background: red; }
 
   .parceiro-hero h1 { font-size: 24px; }
 }
+
+/* ═══════════════════════════════════════
+   LOGIN, CONTAS E ESTOQUE
+═══════════════════════════════════════ */
+.aviso-pagina { padding: 60px 20px; text-align: center; color: #64748b; font-size: 15px; }
+
+.msg-erro, .msg-ok { font-size: 13px; line-height: 1.4; padding: 9px 12px; border-radius: 9px; }
+.msg-erro { background: var(--red-soft); color: var(--red); border: 1px solid var(--red-border); }
+.msg-ok { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+
+/* Login e cadastro */
+.form-box.larga { width: 560px; max-width: 100%; }
+.lg-tipos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.lg-tipo {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 10px; border: 1.5px solid #ddd; border-radius: 10px;
+  background: white; color: #555; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.lg-tipo.ativo { border-color: var(--red); background: var(--red-soft); color: var(--red); }
+.lg-campos { display: grid; gap: 10px; }
+.form-box.larga .lg-campos { grid-template-columns: 1fr 1fr; }
+.form-box.larga .lg-campo.largo { grid-column: 1 / -1; }
+.lg-campo span { display: block; font-size: 13px; font-weight: 700; color: #555; margin-bottom: 4px; }
+.lg-link {
+  align-self: flex-start; background: none; border: none; padding: 0;
+  color: var(--red); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+button.login:disabled, .gglogin:disabled, .btn-primary:disabled { opacity: 0.6; cursor: default; transform: none; }
+
+/* Vitrine */
+.farmacia-inicial { font-size: 30px; font-weight: 800; color: var(--red); }
+.farmacia-local { font-size: 12px; color: #777; text-align: center; }
+.vendido-logo { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.vendido-logo img { width: 100%; height: 100%; object-fit: contain; }
+.vendido-logo .farmacia-inicial { font-size: 20px; }
+.prod-esgotado { font-size: 12px; font-weight: 700; color: var(--red); }
+.prod-disponivel { font-size: 12px; color: #64748b; }
+.prod-descricao { white-space: pre-line; overflow-wrap: anywhere; }
+.btn-add:disabled, .btn-comprar:disabled, .btn-checkout-prod:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Painel da farmácia */
+.form-group-admin > span {
+  font-size: 11px; font-weight: 700; color: #64748b;
+  text-transform: uppercase; letter-spacing: 0.6px;
+}
+.form-group-admin select, .form-group-admin textarea {
+  font-size: 13px; padding: 11px 14px; width: 100%;
+  border: 1.5px solid #e5e7eb; border-radius: 9px;
+  outline: none; color: #0f172a; background: #f6f7f9;
+  font-family: inherit; resize: vertical;
+}
+.form-group-admin select:focus, .form-group-admin textarea:focus { border-color: #c11515; background: white; }
+.admin-conteudo .msg-erro { margin-bottom: 14px; }
+.lg-nota { font-size: 12.5px; color: #64748b; }
+.situacao {
+  display: flex; gap: 14px; padding: 18px 20px; margin-bottom: 26px; max-width: 720px;
+  background: #fefce8; border: 1px solid #fef08a; border-radius: 14px;
+  font-size: 13.5px; line-height: 1.5; color: #475569;
+}
+.admin-conteudo .page-header { gap: 16px; }
+.situacao h2 { font-size: 15px; color: #0f172a; margin-bottom: 4px; }
+.situacao .material-symbols-outlined { color: #ca8a04; font-size: 26px; }
+.situacao.recusada { background: var(--red-soft); border-color: var(--red-border); }
+.situacao.recusada .material-symbols-outlined { color: var(--red); }
+.situacao p { overflow-wrap: anywhere; }
+
+.analise-card {
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 20px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.analise-card h2 { font-size: 16px; color: #0f172a; overflow-wrap: anywhere; }
+.analise-card dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 20px; }
+.analise-card dt { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.6px; }
+.analise-card dd { font-size: 13.5px; color: #0f172a; margin-top: 2px; overflow-wrap: anywhere; }
+.analise-card form { display: flex; flex-direction: column; gap: 12px; }
+a.btn-descartar-admin { text-decoration: none; }
+
+.pedido-detalhe header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.pedido-detalhe ul { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: #475569; }
+.pedido-detalhe li { display: flex; justify-content: space-between; gap: 16px; overflow-wrap: anywhere; }
+.pedido-detalhe li > span:last-child { white-space: nowrap; }
+.pedido-detalhe .pedido-soma { border-top: 1px solid #f1f5f9; padding-top: 8px; font-weight: 700; color: #0f172a; }
+.pedido-receita { color: var(--red); font-size: 12px; }
+.btn-primary:disabled { opacity: 0.5; cursor: default; }
+
+.td-produto { display: flex; align-items: center; gap: 12px; }
+.td-produto img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+.td-produto .page-sub { font-weight: 400; }
+.tabela-produtos del { display: block; font-size: 11.5px; color: #94a3b8; }
+.tabela-produtos .pausado td { background: #fafafa; }
+.tabela-produtos .pausado .td-produto img { opacity: 0.4; }
+.estoque-ctrl { display: inline-flex; align-items: center; gap: 4px; }
+.estoque-ctrl strong { min-width: 30px; text-align: center; color: #0f172a; }
+.estoque-ctrl strong.baixo { color: var(--red); }
+.btn-icon:disabled { opacity: 0.35; cursor: default; }
+.td-acoes { white-space: nowrap; }
+
+.produto-dialogo {
+  width: 640px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px);
+  margin: auto; padding: 24px; border: none; border-radius: 16px; overflow-y: auto;
+}
+.produto-dialogo::backdrop { background: rgba(0,0,0,0.5); }
+.produto-dialogo form { display: flex; flex-direction: column; gap: 16px; }
+.produto-dialogo h2 { font-size: 18px; color: #0f172a; }
+.produto-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.produto-campos input { width: 100%; }
+.produto-foto { display: flex; align-items: center; gap: 14px; }
+.produto-foto img { width: 84px; height: 84px; border-radius: 12px; object-fit: cover; border: 1px solid #e5e7eb; }
+.produto-foto input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.produto-foto label:focus-within { outline: 2px solid var(--red); outline-offset: 2px; }
+.produto-foto .lg-link { align-self: center; }
+.produto-receita { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #0f172a; cursor: pointer; }
+
+@media (max-width: 768px) {
+  .form-box.larga .lg-campos, .produto-campos { grid-template-columns: 1fr; }
+  /* no celular cada produto vira um cartão, com estoque e ações sempre à vista */
+  .tabela-produtos, .tabela-produtos tbody { display: block; }
+  .tabela-produtos thead, .tabela-produtos td:nth-child(2) { display: none; }
+  .tabela-produtos tr {
+    display: grid; grid-template-columns: 1fr auto auto; align-items: center;
+    gap: 8px 12px; padding: 14px 16px; border-bottom: 1px solid #f1f5f9;
+  }
+  .tabela-produtos td { padding: 0; border: none; }
+  .tabela-produtos td:first-child { grid-column: 1 / -1; }
+  .tabela-produtos .btn-icon { width: 34px; height: 34px; }
+  .tabela-produtos .btn-icon .material-symbols-outlined { font-size: 19px; }
+}

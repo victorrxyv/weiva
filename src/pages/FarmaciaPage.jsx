@@ -1,31 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import ProductCard from '../components/ProductCard.jsx'
 import NavMobileBottom from '../components/NavMobileBottom.jsx'
+import AvisoVitrine from '../components/AvisoVitrine.jsx'
+import FarmaciaCard, { FarmaciaLogo } from '../components/FarmaciaCard.jsx'
+import { useVitrine } from '../contexts/VitrineContext.jsx'
+import { buscarFarmacia, produtosDaFarmacia } from '../servicos/loja.js'
+import { formatarCnpj, normalizar } from '../utils/validacoes.js'
 
 const TABS = [
   { id: 'estoque', icon: 'medication', label: 'Estoque' },
   { id: 'info',    icon: 'info',       label: 'Sobre'   },
 ]
 
-const PRODUTOS = Array.from({ length: 6 }, (_, i) => ({
-  id: i + 1,
-  marca: 'Genérico', nome: 'Medicamento Genérico Nome Longo',
-  dosagem: 'c/ 24 cápsulas', farmacia: 'Pague Menos',
-  preco: 18.30, precoOriginal: i % 2 === 0 ? 22.90 : null,
-}))
-
-const HORARIOS = [
-  { dia: 'Domingo',   hoje: true,  abre: '08:00', fecha: '20:00' },
-  { dia: 'Segunda',   hoje: false, abre: '07:00', fecha: '22:00' },
-  { dia: 'Terça',     hoje: false, abre: '07:00', fecha: '22:00' },
-  { dia: 'Quarta',    hoje: false, abre: '07:00', fecha: '22:00' },
-  { dia: 'Quinta',    hoje: false, abre: '07:00', fecha: '22:00' },
-  { dia: 'Sexta',     hoje: false, abre: '07:00', fecha: '22:00' },
-  { dia: 'Sábado',    hoje: false, abre: '07:00', fecha: '22:00' },
-]
-
-function Stars({ rating = 4.7 }) {
+function Stars() {
   return (
     <span className="fp-stars">
       {[1,2,3,4,5].map(n => (
@@ -38,7 +27,60 @@ function Stars({ rating = 4.7 }) {
 }
 
 export default function FarmaciaPage() {
+  const [params] = useSearchParams()
+  const id = params.get('id')
+  return id ? <PerfilFarmacia key={id} id={id} /> : <ListaFarmacias />
+}
+
+function ListaFarmacias() {
+  const { farmacias } = useVitrine()
+  return (
+    <>
+      <Header showBack />
+      <section className="section-bloco">
+        <div className="section-header">
+          <h2><span className="material-symbols-outlined">store</span> Farmácias parceiras</h2>
+        </div>
+        <div className="list-grid-wrap farmacias-list">
+          {farmacias.map(f => <FarmaciaCard key={f.id} {...f} />)}
+        </div>
+        {farmacias.length === 0 && <AvisoVitrine oque="farmácias" />}
+      </section>
+      <NavMobileBottom />
+    </>
+  )
+}
+
+function PerfilFarmacia({ id }) {
   const [tab, setTab] = useState('estoque')
+  const [busca, setBusca] = useState('')
+  const [farmacia, setFarmacia] = useState(null)
+  const [produtos, setProdutos] = useState([])
+  const [aviso, setAviso] = useState('Carregando…')
+
+  useEffect(() => {
+    let ativo = true
+    async function carregar() {
+      const achada = await buscarFarmacia(id)
+      const lista = achada ? await produtosDaFarmacia(achada) : []
+      if (!ativo) return
+      setFarmacia(achada)
+      setProdutos(lista)
+      setAviso(achada ? '' : 'Farmácia não encontrada.')
+    }
+    carregar().catch(() => ativo && setAviso('Não deu para carregar a farmácia. Tente de novo.'))
+    return () => { ativo = false }
+  }, [id])
+
+  if (!farmacia) return (
+    <>
+      <Header showBack />
+      <p className="aviso-pagina">{aviso}</p>
+      <NavMobileBottom />
+    </>
+  )
+
+  const achados = produtos.filter(p => normalizar(`${p.nome} ${p.marca}`).includes(normalizar(busca)))
 
   return (
     <>
@@ -48,27 +90,22 @@ export default function FarmaciaPage() {
       <div className="fp-hero">
         <div className="fp-hero-inner">
           <div className="fp-logo-wrap">
-            <img src="/img/farmacias/paguemenos.png" alt="Pague Menos" />
+            <FarmaciaLogo nome={farmacia.nome} logo={farmacia.logo} />
           </div>
           <div className="fp-hero-info">
             <div className="fp-nome-row">
-              <h1>Pague Menos</h1>
-              <span className="material-symbols-outlined fp-verificado" style={{ fontVariationSettings: `'FILL' 1` }}>verified</span>
+              <h1>{farmacia.nome}</h1>
             </div>
-            <div className="fp-rating-row">
-              <Stars />
-              <span className="fp-rating-num">4,7</span>
-              <span className="fp-rating-count">(318 avaliações)</span>
-              <span className="fp-aberta">● Aberta agora</span>
-            </div>
+            {farmacia.avaliacao && (
+              <div className="fp-rating-row">
+                <Stars />
+                <span className="fp-rating-num">{farmacia.avaliacao}</span>
+              </div>
+            )}
             <div className="fp-meta-row">
               <span className="fp-meta-item">
-                <span className="material-symbols-outlined">local_shipping</span>
-                Entrega: 30–50 min
-              </span>
-              <span className="fp-meta-item">
-                <span className="material-symbols-outlined">volunteer_activism</span>
-                Frete grátis acima de R$ 59
+                <span className="material-symbols-outlined">location_on</span>
+                {farmacia.cidade}, {farmacia.uf}
               </span>
             </div>
           </div>
@@ -98,16 +135,17 @@ export default function FarmaciaPage() {
           <>
             <div className="fp-search-bar">
               <span className="material-symbols-outlined">search</span>
-              <input type="search" placeholder="Buscar produtos no estoque" />
+              <input type="search" placeholder="Buscar produtos no estoque" value={busca} onChange={e => setBusca(e.target.value)} />
             </div>
             <section className="fp-section">
               <h2>
                 <span className="material-symbols-outlined">shopping_bag_speed</span>
-                Mais vendidos
+                Produtos
               </h2>
               <div className="list-grid-wrap">
-                {PRODUTOS.map(p => <ProductCard key={p.id} {...p} to="/produto" />)}
+                {achados.map(p => <ProductCard key={p.id} {...p} />)}
               </div>
+              {achados.length === 0 && <p className="aviso-pagina">Nenhum produto encontrado.</p>}
             </section>
           </>
         )}
@@ -125,34 +163,38 @@ export default function FarmaciaPage() {
                 <span className="material-symbols-outlined fp-info-icon">location_on</span>
                 <div>
                   <p className="fp-info-label">ENDEREÇO</p>
-                  <p className="fp-info-val">R. Monsenhor Juviniano Barreto, 52 - A - Centro, Tauá - CE</p>
+                  <p className="fp-info-val">{farmacia.endereco}, {farmacia.cidade} - {farmacia.uf}</p>
                 </div>
               </div>
               <div className="fp-info-row">
                 <span className="material-symbols-outlined fp-info-icon">phone_in_talk</span>
                 <div>
                   <p className="fp-info-label">WHATSAPP</p>
-                  <p className="fp-info-val red">(85) 3257-1234</p>
+                  <p className="fp-info-val red">{farmacia.telefone}</p>
                 </div>
               </div>
+              {farmacia.cnpj && (
+                <div className="fp-info-row">
+                  <span className="material-symbols-outlined fp-info-icon">badge</span>
+                  <div>
+                    <p className="fp-info-label">CNPJ E RESPONSÁVEL TÉCNICO</p>
+                    <p className="fp-info-val">{formatarCnpj(farmacia.cnpj)}</p>
+                    <p className="fp-info-val">{farmacia.responsavel} · CRF {farmacia.crf}</p>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Horários */}
-            <div className="fp-info-card">
-              <h3 className="fp-info-card-title">
-                <span className="material-symbols-outlined">schedule</span>
-                Horário de funcionamento
-              </h3>
-              {HORARIOS.map(h => (
-                <div key={h.dia} className={`fp-horario-row ${h.hoje ? 'hoje' : ''}`}>
-                  <span className="fp-horario-dia">
-                    {h.dia}
-                    {h.hoje && <span className="fp-hoje-badge">hoje</span>}
-                  </span>
-                  <span className="fp-horario-hora">{h.abre} – {h.fecha}</span>
-                </div>
-              ))}
-            </div>
+            {farmacia.horario && (
+              <div className="fp-info-card">
+                <h3 className="fp-info-card-title">
+                  <span className="material-symbols-outlined">schedule</span>
+                  Horário de funcionamento
+                </h3>
+                <p className="fp-info-val">{farmacia.horario}</p>
+              </div>
+            )}
 
           </div>
         )}

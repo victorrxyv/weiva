@@ -9,6 +9,8 @@ import FarmaciaPage from './pages/FarmaciaPage.jsx'
 import AdminPage from './pages/AdminPage.jsx'
 import NotificacoesPage from './pages/NotificacoesPage.jsx'
 import ProductPage from './pages/ProductPage.jsx'
+import SuperadminPage from './pages/SuperadminPage.jsx'
+import RotaProtegida from './components/RotaProtegida.jsx'
 
 function App() {
   return (
@@ -17,10 +19,11 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/carrinho" element={<CartPage />} />
       <Route path="/categoria" element={<CategoriaPage />} />
-      <Route path="/checkout" element={<CheckoutPage />} />
-      <Route path="/perfil" element={<UsuarioPage />} />
+      <Route path="/checkout" element={<RotaProtegida tipo="consumidor"><CheckoutPage /></RotaProtegida>} />
+      <Route path="/perfil" element={<RotaProtegida tipo="consumidor"><UsuarioPage /></RotaProtegida>} />
       <Route path="/farmacia" element={<FarmaciaPage />} />
-      <Route path="/admin" element={<AdminPage />} />
+      <Route path="/admin" element={<RotaProtegida tipo="farmacia"><AdminPage /></RotaProtegida>} />
+      <Route path="/superadmin" element={<RotaProtegida tipo="superadmin"><SuperadminPage /></RotaProtegida>} />
       <Route path="/notificacoes" element={<NotificacoesPage />} />
       <Route path="/produto" element={<ProductPage />} />
     </Routes>

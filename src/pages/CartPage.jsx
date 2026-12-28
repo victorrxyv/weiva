@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
-import { useState } from 'react'
 import Header from '../components/Header.jsx'
+import { useAuth } from '../contexts/AuthContext.jsx'
 import { useCart } from '../contexts/CartContext.jsx'
+import { TAXA_ENTREGA } from '../dados/pedidos.js'
 import NavMobileBottom from '../components/NavMobileBottom.jsx'
 import './CartPage.css'
 
@@ -9,45 +10,30 @@ function fmt(v) {
   return `R$ ${v.toFixed(2).replace('.', ',')}`
 }
 
-const FARMACIAS = [
-  { id: 1, nome: 'Pague Menos', local: 'Fortaleza, CE', logo: '/img/farmacias/paguemenos.png' },
-  { id: 2, nome: 'Drogasil',    local: 'Fortaleza, CE', logo: null },
-]
-
 export default function CartPage() {
-  const { cartItems, alterarQtd, removerItem, entregaValores, setEntrega, totalItens } = useCart()
+  const {
+    cartItems, selecionados, alterarItens, alterarQtd, removerItem, entregaDe, setEntrega,
+    totalItens, subtotal, descontos, entregaTotal, total,
+  } = useCart()
+  const { painel } = useAuth() // só farmácia e superadmin têm painel
 
-  const [selectedItems, setSelectedItems] = useState(() =>
-    Object.fromEntries(cartItems.map(i => [i.id, true]))
-  )
-
-  function toggleItem(id) {
-    setSelectedItems(prev => ({ ...prev, [id]: !prev[id] }))
+  function toggleItem(item) {
+    alterarItens([item.id], { selecionado: !item.selecionado })
   }
 
   function toggleAll(farmItems) {
-    const allSelected = farmItems.every(i => selectedItems[i.id] !== false)
-    const update = {}
-    farmItems.forEach(i => { update[i.id] = !allSelected })
-    setSelectedItems(prev => ({ ...prev, ...update }))
+    alterarItens(farmItems.map(i => i.id), { selecionado: !farmItems.every(i => i.selecionado) })
   }
 
-  const itemsByFarmacia = FARMACIAS.map(farm => ({
-    ...farm,
-    items: cartItems.filter(i => i.farmacia === farm.id),
-  })).filter(f => f.items.length > 0)
+  const itemsByFarmacia = [...new Set(cartItems.map(i => i.farmaciaId))].map(id => {
+    const items = cartItems.filter(i => i.farmaciaId === id)
+    const { farmacia, farmaciaLocal, farmaciaLogo } = items[0]
+    return { id, nome: farmacia, local: farmaciaLocal, logo: farmaciaLogo, items }
+  })
 
   const isEmpty = cartItems.length === 0
 
-  const selectedCartItems    = cartItems.filter(i => selectedItems[i.id] !== false)
-  const selectedTotalItens   = selectedCartItems.reduce((s, i) => s + i.qtd, 0)
-  const selectedSubtotal     = selectedCartItems.reduce((s, i) => s + i.preco * i.qtd, 0)
-  const selectedDescontos    = selectedCartItems.reduce((s, i) => s + (i.precoOriginal ? (i.precoOriginal - i.preco) * i.qtd : 0), 0)
-  const farmaciasComSel      = new Set(selectedCartItems.map(i => i.farmacia))
-  const selectedEntregaTotal = Object.entries(entregaValores)
-    .filter(([id]) => farmaciasComSel.has(Number(id)))
-    .reduce((s, [, v]) => s + v, 0)
-  const selectedTotal = selectedSubtotal + selectedEntregaTotal
+  const selectedTotalItens = selecionados.reduce((s, i) => s + i.qtd, 0)
 
   const ResumoConteudo = () => (
     <>
@@ -55,37 +41,38 @@ export default function CartPage() {
       <div className="cp-resumo-body">
         <div className="cp-resumo-row">
           <span>Subtotal ({selectedTotalItens} {selectedTotalItens === 1 ? 'item' : 'itens'})</span>
-          <span>{fmt(selectedSubtotal)}</span>
+          <span>{fmt(subtotal + descontos)}</span>
         </div>
-        {selectedDescontos > 0 && (
+        {descontos > 0 && (
           <div className="cp-resumo-row cp-desconto">
             <span>Descontos</span>
-            <span>- {fmt(selectedDescontos)}</span>
+            <span>- {fmt(descontos)}</span>
           </div>
         )}
         <div className="cp-resumo-row">
           <span>Entrega</span>
-          <span>{selectedEntregaTotal === 0 ? 'Gratis' : fmt(selectedEntregaTotal)}</span>
+          <span>{entregaTotal === 0 ? 'Gratis' : fmt(entregaTotal)}</span>
         </div>
         <hr className="cp-resumo-divider" />
         <div className="cp-resumo-row cp-total">
           <strong>Total</strong>
-          <strong>{fmt(selectedTotal)}</strong>
+          <strong>{fmt(total)}</strong>
         </div>
-        {selectedTotalItens > 0 && (
-          <p className="cp-parcelado">Em <strong>6x de {fmt(selectedTotal / 6)}</strong> sem juros</p>
-        )}
       </div>
       <div className="cp-resumo-footer">
         {selectedTotalItens === 0 && (
           <p className="cp-aviso">Selecione ao menos um produto</p>
         )}
-        <Link to="/checkout" style={{ display: 'block' }}>
-          <button className="cp-btn-checkout" disabled={selectedTotalItens === 0}>
-            <span className="material-symbols-outlined">lock</span>
-            Finalizar compra
-          </button>
-        </Link>
+        {painel ? (
+          <p className="cp-aviso">Para comprar, entre com uma conta de consumidor.</p>
+        ) : (
+          <Link to="/checkout" style={{ display: 'block' }} onClick={e => selectedTotalItens === 0 && e.preventDefault()}>
+            <button className="cp-btn-checkout" disabled={selectedTotalItens === 0}>
+              <span className="material-symbols-outlined">lock</span>
+              Finalizar compra
+            </button>
+          </Link>
+        )}
       </div>
     </>
   )
@@ -117,8 +104,8 @@ export default function CartPage() {
 
         <div className="cp-items-col">
           {itemsByFarmacia.map((farm, fIdx) => {
-            const allSelected  = farm.items.every(i => selectedItems[i.id] !== false)
-            const someSelected = farm.items.some(i => selectedItems[i.id] !== false)
+            const allSelected  = farm.items.every(i => i.selecionado)
+            const someSelected = farm.items.some(i => i.selecionado)
 
             return (
               <div key={farm.id}>
@@ -149,14 +136,14 @@ export default function CartPage() {
                   </div>
 
                   {farm.items.map(item => {
-                    const isSelected = selectedItems[item.id] !== false
+                    const isSelected = item.selecionado
                     return (
                       <div key={item.id} className={`cp-item${!isSelected ? ' cp-desmarcado' : ''}`}>
                         <label className="cp-check-label cp-check-item">
                           <input
                             type="checkbox"
                             checked={isSelected}
-                            onChange={() => toggleItem(item.id)}
+                            onChange={() => toggleItem(item)}
                           />
                           <span className="cp-check-box" />
                         </label>
@@ -197,15 +184,15 @@ export default function CartPage() {
                     <p className="cp-entrega-label">Entrega</p>
                     <div className="cp-entrega-opts">
                       {[
-                        { valor: 5.90, icon: 'local_shipping', titulo: 'Entrega rapida',       sub: 'Receba hoje ate 18h',   preco: 'R$ 5,90', pago: true },
-                        { valor: 0,    icon: 'storefront',      titulo: 'Retirada na farmacia', sub: 'Disponivel em 30 min', preco: 'Gratis',  pago: false },
+                        { valor: TAXA_ENTREGA, icon: 'local_shipping', titulo: 'Entrega', sub: 'Receba no seu endereço', preco: fmt(TAXA_ENTREGA), pago: true },
+                        { valor: 0, icon: 'storefront', titulo: 'Retirada na farmacia', sub: 'Sua conta mostra quando estiver pronto', preco: 'Gratis', pago: false },
                       ].map(op => (
                         <label
                           key={op.valor}
-                          className={`cp-entrega-opt${entregaValores[farm.id] === op.valor ? ' ativo' : ''}`}
+                          className={`cp-entrega-opt${entregaDe(farm.id) === op.valor ? ' ativo' : ''}`}
                           onClick={() => setEntrega(farm.id, op.valor)}
                         >
-                          <input type="radio" name={`entrega${farm.id}`} readOnly checked={entregaValores[farm.id] === op.valor} />
+                          <input type="radio" name={`entrega${farm.id}`} readOnly checked={entregaDe(farm.id) === op.valor} />
                           <div className="cp-radio-dot" />
                           <span className="material-symbols-outlined cp-entrega-icon">{op.icon}</span>
                           <div className="cp-entrega-texto">

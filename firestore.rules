@@ -1,0 +1,230 @@
+rules_version = '2';
+
+// Regras de segurança da Weiva.
+// Para valerem em produção: Console do Firebase → Firestore Database → Regras → colar → Publicar.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function dono(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // O superadmin não nasce pelo site: o tipo é trocado à mão no Console do Firebase.
+    function superadmin() {
+      return request.auth != null
+        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.tipo == 'superadmin';
+    }
+
+    function texto(valor, minimo, maximo) {
+      return valor is string && valor.size() >= minimo && valor.size() <= maximo;
+    }
+
+    function criadoEmCorreto() {
+      return request.method == 'create'
+        ? request.resource.data.criadoEm == request.time
+        : request.resource.data.criadoEm == resource.data.criadoEm;
+    }
+
+    // ── Contas ── dados pessoais: só a própria pessoa lê. O tipo não muda depois do cadastro.
+    match /usuarios/{uid} {
+      function valido() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['tipo', 'nome', 'sobrenome', 'cpf', 'genero', 'nascimento',
+                                 'telefone', 'endereco', 'criadoEm'])
+          && texto(d.nome, 1, 80)
+          && texto(d.get('sobrenome', ''), 0, 80)
+          && texto(d.get('cpf', ''), 0, 14)
+          && texto(d.get('genero', ''), 0, 30)
+          && texto(d.get('nascimento', ''), 0, 10)
+          && texto(d.get('telefone', ''), 0, 20)
+          && texto(d.get('endereco', ''), 0, 200)
+          && criadoEmCorreto();
+      }
+
+      allow get: if dono(uid);
+      allow create: if dono(uid) && valido()
+        && (request.resource.data.tipo == 'consumidor'
+            || (request.resource.data.tipo == 'farmacia'
+                && existsAfter(/databases/$(database)/documents/farmacias/$(uid))));
+      allow update: if dono(uid) && valido()
+        && request.resource.data.tipo == resource.data.tipo;
+    }
+
+    // ── Farmácias ── o cadastro entra como pedido ("pendente") e só fica público depois de aprovado.
+    // Quem aprova ou recusa é o superadmin, e ele só mexe na situação.
+    match /farmacias/{uid} {
+      function valida() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['nome', 'cnpj', 'telefone', 'cep', 'endereco', 'cidade', 'cidadeBusca',
+                                 'uf', 'responsavel', 'crf', 'horario', 'status', 'motivo', 'criadoEm'])
+          && d.status in ['pendente', 'aprovada', 'recusada']
+          && texto(d.motivo, d.status == 'recusada' ? 1 : 0, 300)
+          && texto(d.nome, 1, 80)
+          && d.cnpj is string && d.cnpj.matches('^[0-9A-Z]{12}[0-9]{2}$')
+          && texto(d.telefone, 8, 20)
+          && d.cep is string && d.cep.matches('^[0-9]{8}$')
+          && texto(d.endereco, 1, 200)
+          && texto(d.cidade, 1, 80)
+          && texto(d.cidadeBusca, 1, 80)
+          && d.uf is string && d.uf.matches('^[A-Z]{2}$')
+          && texto(d.responsavel, 1, 80)
+          && texto(d.crf, 1, 20)
+          && texto(d.get('horario', ''), 0, 200)
+          && criadoEmCorreto();
+      }
+
+      function pedidoDeAnalise() {
+        return request.resource.data.status == 'pendente' && request.resource.data.motivo == '';
+      }
+      function mudou() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      allow read: if resource.data.status == 'aprovada' || dono(uid) || superadmin();
+      allow create: if dono(uid) && valida() && pedidoDeAnalise()
+        && getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.tipo == 'farmacia';
+      // trocar o que foi conferido na análise obriga a passar por outra
+      allow update: if valida()
+        && ((dono(uid) && (pedidoDeAnalise()
+              || !mudou().hasAny(['status', 'motivo', 'nome', 'cnpj', 'responsavel', 'crf'])))
+            || (superadmin() && mudou().hasOnly(['status', 'motivo'])));
+    }
+
+    // ── Produtos ── cada farmácia só mexe nos próprios, e só lança depois de aprovada.
+    match /produtos/{id} {
+      function valido() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['farmaciaUid', 'nome', 'marca', 'dosagem', 'categoria', 'tipo', 'forma',
+                                 'descricao', 'anvisa', 'preco', 'precoOriginal', 'estoque', 'receita',
+                                 'ativo', 'img', 'criadoEm', 'ultimoPedido', 'ultimoCancelamento'])
+          && texto(d.nome, 1, 120)
+          && texto(d.marca, 1, 60)
+          && texto(d.dosagem, 0, 80)
+          && texto(d.categoria, 1, 30)
+          && texto(d.tipo, 0, 30)
+          && texto(d.forma, 0, 30)
+          && texto(d.descricao, 0, 2000)
+          && texto(d.anvisa, 0, 20)
+          && d.preco is number && d.preco > 0 && d.preco <= 100000
+          && (d.precoOriginal == null
+              || (d.precoOriginal is number && d.precoOriginal > d.preco && d.precoOriginal <= 100000))
+          && d.estoque is int && d.estoque >= 0 && d.estoque <= 100000
+          && d.receita is bool
+          && d.ativo is bool
+          && d.img is string && d.img.size() <= 200000
+          && (d.img == '' || d.img.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))
+          && criadoEmCorreto();
+      }
+
+      allow read: if true;
+      allow create: if dono(request.resource.data.farmaciaUid) && valido()
+        && get(/databases/$(database)/documents/farmacias/$(request.auth.uid)).data.status == 'aprovada';
+      allow update: if dono(resource.data.farmaciaUid) && valido()
+        && request.resource.data.farmaciaUid == resource.data.farmaciaUid;
+      allow delete: if dono(resource.data.farmaciaUid);
+
+      // O cliente só mexe no estoque junto com um pedido dele, criado ou cancelado na mesma gravação,
+      // e exatamente na quantidade do pedido. O preço do pedido tem que ser o do produto.
+      function pedido(pedidoId) {
+        return getAfter(/databases/$(database)/documents/pedidos/$(pedidoId)).data;
+      }
+      function soMudou(campos) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+      }
+      function compra() {
+        let p = pedido(request.resource.data.ultimoPedido);
+        let item = p.itens[id];
+        return p.clienteUid == request.auth.uid
+          && p.criadoEm == request.time
+          && p.farmaciaUid == resource.data.farmaciaUid
+          && resource.data.get('ultimoPedido', '') != request.resource.data.ultimoPedido
+          && resource.data.ativo
+          && item.keys().hasOnly(['nome', 'marca', 'dosagem', 'receita', 'preco', 'qtd'])
+          && item.nome == resource.data.nome
+          && item.marca == resource.data.marca
+          && item.dosagem == resource.data.dosagem
+          && item.receita == resource.data.receita
+          && item.preco == resource.data.preco
+          && item.qtd is int && item.qtd > 0
+          && request.resource.data.estoque >= 0
+          && request.resource.data.estoque == resource.data.estoque - item.qtd;
+      }
+      function devolucao() {
+        let p = pedido(request.resource.data.ultimoCancelamento);
+        return p.clienteUid == request.auth.uid
+          && p.canceladoEm == request.time
+          && resource.data.get('ultimoCancelamento', '') != request.resource.data.ultimoCancelamento
+          && request.resource.data.estoque == resource.data.estoque + p.itens[id].qtd;
+      }
+
+      allow update: if request.auth != null && soMudou(['estoque', 'ultimoPedido']) && compra();
+      allow update: if request.auth != null && soMudou(['estoque', 'ultimoCancelamento']) && devolucao();
+    }
+
+    // ── Pedidos ── um por farmácia, com até 8 produtos diferentes (o Firestore limita quantos documentos
+    // uma regra pode consultar). Só o cliente e a farmácia do pedido enxergam.
+    match /pedidos/{pedidoId} {
+      // o produto foi baixado nesta mesma gravação; a quantidade é conferida na regra do produto
+      function baixado(ids, i) {
+        return i >= ids.size()
+          || getAfter(/databases/$(database)/documents/produtos/$(ids[i])).data.ultimoPedido == pedidoId;
+      }
+      function valor(itens, ids, i) {
+        return i >= ids.size() ? 0 : itens[ids[i]].preco * itens[ids[i]].qtd;
+      }
+      function itensCorretos() {
+        let d = request.resource.data;
+        let ids = d.itens.keys();
+        return ids.size() >= 1 && ids.size() <= 8
+          && baixado(ids, 0) && baixado(ids, 1) && baixado(ids, 2) && baixado(ids, 3)
+          && baixado(ids, 4) && baixado(ids, 5) && baixado(ids, 6) && baixado(ids, 7)
+          && math.abs(d.subtotal - (valor(d.itens, ids, 0) + valor(d.itens, ids, 1) + valor(d.itens, ids, 2)
+             + valor(d.itens, ids, 3) + valor(d.itens, ids, 4) + valor(d.itens, ids, 5)
+             + valor(d.itens, ids, 6) + valor(d.itens, ids, 7))) < 0.01
+          && math.abs(d.total - d.subtotal - d.taxaEntrega) < 0.01;
+      }
+      function novoPedido() {
+        let d = request.resource.data;
+        let farmacia = get(/databases/$(database)/documents/farmacias/$(d.farmaciaUid)).data;
+        return d.keys().hasOnly(['clienteUid', 'clienteNome', 'clienteTelefone', 'farmaciaUid', 'farmacia',
+                                 'itens', 'subtotal', 'taxaEntrega', 'total', 'entrega', 'endereco',
+                                 'pagamento', 'status', 'criadoEm'])
+          && d.clienteUid == request.auth.uid
+          && texto(d.clienteNome, 1, 170)
+          && texto(d.clienteTelefone, 8, 20)
+          && farmacia.status == 'aprovada'
+          && d.farmacia == farmacia.nome
+          && d.entrega in ['entrega', 'retirada']
+          && d.taxaEntrega == (d.entrega == 'entrega' ? 5.9 : 0.0)
+          && texto(d.endereco, d.entrega == 'entrega' ? 5 : 0, 200)
+          && d.pagamento in ['pix', 'credito', 'debito', 'dinheiro']
+          && d.status == 'novo'
+          && d.criadoEm == request.time;
+      }
+
+      function soMudou(campos) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+      }
+      function cancelou(quem) {
+        let d = request.resource.data;
+        return d.status == 'cancelado' && d.canceladoPor == quem && d.canceladoEm == request.time
+          && texto(d.motivo, quem == 'farmacia' ? 1 : 0, 300);
+      }
+
+      allow read: if request.auth != null
+        && (resource.data.clienteUid == request.auth.uid || resource.data.farmaciaUid == request.auth.uid);
+      allow create: if request.auth != null && novoPedido() && itensCorretos();
+      // a farmácia leva o pedido adiante, um passo por vez
+      allow update: if dono(resource.data.farmaciaUid) && soMudou(['status'])
+        && [resource.data.status, request.resource.data.status] in [
+          ['novo', 'preparando'], ['preparando', 'caminho'], ['caminho', 'entregue']];
+      allow update: if dono(resource.data.farmaciaUid)
+        && soMudou(['status', 'canceladoPor', 'canceladoEm', 'motivo'])
+        && resource.data.status in ['novo', 'preparando', 'caminho'] && cancelou('farmacia');
+      // o cliente só desiste enquanto a farmácia não aceitou
+      allow update: if dono(resource.data.clienteUid)
+        && soMudou(['status', 'canceladoPor', 'canceladoEm', 'motivo'])
+        && resource.data.status == 'novo' && cancelou('cliente');
+    }
+  }
+}

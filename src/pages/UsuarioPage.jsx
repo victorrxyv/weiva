@@ -1,18 +1,14 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useAuth, mensagemDeErro } from '../contexts/AuthContext.jsx'
 import { useFavoritos } from '../contexts/FavoritosContext.jsx'
+import MeusPedidos from '../components/MeusPedidos.jsx'
 import ProductCard from '../components/ProductCard.jsx'
 import { useNavigate } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import NavMobileBottom from '../components/NavMobileBottom.jsx'
+import { formatarTelefone } from '../utils/validacoes.js'
 
-const PEDIDOS = [
-  { num: '#10234', nome: 'Dipirona 500mg + Vitamina C', farmacia: 'Pague Menos', data: '10 mai 2026', itens: 2, valor: 43.20, status: 'entregue' },
-  { num: '#10231', nome: 'Vitamina C 1g + Dipirona', farmacia: 'Farmácia do Povo', data: '2 mai 2026', itens: 3, valor: 31.70, status: 'caminho' },
-  { num: '#10228', nome: 'Protetor Solar FPS 50', farmacia: 'Droga Raia', data: '18 abr 2026', itens: 1, valor: 54.90, status: 'entregue' },
-]
-const STATUS_LABEL = { entregue: 'Entregue', caminho: 'A caminho', cancelado: 'Cancelado' }
-const STATUS_CLASS = { entregue: 'badge-entregue', caminho: 'badge-caminho', cancelado: 'badge-cancelado' }
 
 const MENU = [
   { id: 'dados',      icon: 'person',       label: 'Meus dados' },
@@ -23,36 +19,68 @@ const MENU = [
   { id: 'config',     icon: 'settings',     label: 'Configurações' },
 ]
 
-const [FORM_INIT] = [{ nome: '', sobrenome: '', email: '', cpf: '', genero: '', nascimento: '', telefone: '' }]
+const CAMPOS_DADOS = ['nome', 'sobrenome', 'cpf', 'genero', 'nascimento', 'telefone']
+
+function Vazio({ icon, titulo, sub }) {
+  return (
+    <div className="up-fav-empty">
+      <span className="material-symbols-outlined up-fav-empty-icon">{icon}</span>
+      <p className="up-fav-empty-title">{titulo}</p>
+      <p className="up-fav-empty-sub">{sub}</p>
+    </div>
+  )
+}
 
 export default function UsuarioPage() {
-  const [secao, setSecao]           = useState('dados')
-  const [mobileSub, setMobileSub]   = useState(null) // null = lista mobile principal
-  const [form, setForm]             = useState(FORM_INIT)
+  const { user, perfil, salvarPerfil, sair } = useAuth()
+  const [params]                    = useSearchParams()
+  const secaoPedida                 = MENU.find(m => m.id === params.get('secao'))?.id // ex: /perfil?secao=pedidos
+  const [secao, setSecao]           = useState(secaoPedida ?? 'dados')
+  const [mobileSub, setMobileSub]   = useState(secaoPedida ?? null) // null = lista mobile principal
+  const [form, setForm]             = useState(() =>
+    Object.fromEntries([...CAMPOS_DADOS, 'endereco'].map(c => [c, perfil[c] ?? '']))
+  )
+  const [salvo, setSalvo]           = useState(null) // { ok, msg }
   const navigate = useNavigate()
 
-  const [parceiroCadastro, setParceiroCadastro] = useState(false)
-  const [parceiroForm, setParceiroForm]         = useState({})
-  const [parceiroEnviado, setParceiroEnviado]   = useState(false)
   const { favoritos } = useFavoritos()
 
-  function handleChange(e) { setForm(p => ({ ...p, [e.target.name]: e.target.value })) }
+  function handleChange(e) {
+    const { name, value } = e.target
+    setSalvo(null)
+    setForm(p => ({ ...p, [name]: name === 'telefone' ? formatarTelefone(value) : value }))
+  }
+
+  async function salvar(e, campos) {
+    e.preventDefault()
+    try {
+      await salvarPerfil(Object.fromEntries(campos.map(c => [c, form[c].trim()])))
+      setSalvo({ ok: true, msg: 'Alterações salvas.' })
+    } catch (erro) {
+      setSalvo({ ok: false, msg: mensagemDeErro(erro) })
+    }
+  }
+
+  async function virarParceiro() {
+    await sair()
+    navigate('/login?cadastro=farmacia')
+  }
+
+  const avisoSalvar = salvo && <p className={salvo.ok ? 'msg-ok' : 'msg-erro'} role="status">{salvo.msg}</p>
 
   /* ─── painel de conteúdo (shared desktop + mobile-sub) ─── */
-  function Conteudo() {
-    const s = mobileSub ?? secao
-
+  function conteudo(s) {
     if (s === 'dados') return (
       <div className="up-content-inner">
         <h2 className="up-content-title">Meus dados</h2>
-        <form className="up-dados-form" onSubmit={e => { e.preventDefault(); alert('Salvo!') }}>
+        <form className="up-dados-form" onSubmit={e => salvar(e, CAMPOS_DADOS)}>
           <div className="up-row2">
-            <div className="up-field"><label>NOME</label><input type="text" name="nome" value={form.nome} onChange={handleChange} /></div>
-            <div className="up-field"><label>SOBRENOME</label><input type="text" name="sobrenome" value={form.sobrenome} onChange={handleChange} /></div>
+            <div className="up-field"><label>NOME</label><input type="text" name="nome" required maxLength={80} value={form.nome} onChange={handleChange} /></div>
+            <div className="up-field"><label>SOBRENOME</label><input type="text" name="sobrenome" maxLength={80} value={form.sobrenome} onChange={handleChange} /></div>
           </div>
-          <div className="up-field"><label>E-MAIL</label><input type="email" name="email" value={form.email} onChange={handleChange} /></div>
+          <div className="up-field"><label>E-MAIL</label><input type="email" value={user.email} readOnly /></div>
           <div className="up-row2">
-            <div className="up-field"><label>CPF</label><input type="text" name="cpf" value={form.cpf} onChange={handleChange} /></div>
+            <div className="up-field"><label>CPF</label><input type="text" name="cpf" maxLength={14} inputMode="numeric" value={form.cpf} onChange={handleChange} /></div>
             <div className="up-field">
               <label>GÊNERO</label>
               <select name="genero" value={form.genero} onChange={handleChange}>
@@ -66,6 +94,7 @@ export default function UsuarioPage() {
             <div className="up-field"><label>DATA DE NASCIMENTO</label><input type="date" name="nascimento" value={form.nascimento} onChange={handleChange} /></div>
             <div className="up-field"><label>TELEFONE / WHATSAPP</label><input type="tel" name="telefone" value={form.telefone} onChange={handleChange} /></div>
           </div>
+          {avisoSalvar}
           <button className="up-salvar" type="submit">Salvar alterações</button>
         </form>
       </div>
@@ -73,52 +102,26 @@ export default function UsuarioPage() {
 
     if (s === 'enderecos') return (
       <div className="up-content-inner">
-        <h2 className="up-content-title">Endereços</h2>
-        <div className="up-endereco-card">
-          <span className="material-symbols-outlined up-item-icon">home</span>
-          <div className="up-endereco-info">
-            <p className="up-endereco-titulo">Casa <span className="up-badge-principal">Principal</span></p>
-            <p className="up-endereco-desc">Rua das Flores, 142 - Meireles, Fortaleza - CE, 60165-060</p>
-          </div>
-          <button className="up-btn-icon"><span className="material-symbols-outlined">edit</span></button>
-        </div>
-        <button className="up-adicionar-btn"><span className="material-symbols-outlined">add_location_alt</span> Adicionar novo endereço</button>
+        <h2 className="up-content-title">Endereço</h2>
+        <form className="up-dados-form" onSubmit={e => salvar(e, ['endereco'])}>
+          <div className="up-field"><label>ENDEREÇO DE ENTREGA</label><input type="text" name="endereco" placeholder="Rua, número, bairro, cidade" maxLength={200} value={form.endereco} onChange={handleChange} /></div>
+          {avisoSalvar}
+          <button className="up-salvar" type="submit">Salvar endereço</button>
+        </form>
       </div>
     )
 
     if (s === 'pedidos') return (
       <div className="up-content-inner">
         <h2 className="up-content-title">Pedidos</h2>
-        {PEDIDOS.map(p => (
-          <div key={p.num} className="up-pedido-row">
-            <div className="up-pedido-icon"><span className="material-symbols-outlined">medication</span></div>
-            <div className="up-pedido-info">
-              <p className="up-pedido-nome">{p.nome} · {p.farmacia}</p>
-              <p className="up-pedido-sub">{p.data} · {p.itens} {p.itens === 1 ? 'item' : 'itens'} · R$ {p.valor.toFixed(2).replace('.', ',')}</p>
-            </div>
-            <span className={`badge-status ${STATUS_CLASS[p.status]}`}>{STATUS_LABEL[p.status]}</span>
-          </div>
-        ))}
+        <MeusPedidos vazio={<Vazio icon="receipt_long" titulo="Nenhum pedido ainda" sub="Suas compras vão aparecer aqui." />} />
       </div>
     )
 
     if (s === 'cartoes') return (
       <div className="up-content-inner">
         <h2 className="up-content-title">Cartões</h2>
-        {[
-          { nome: 'Visa · final 4521', detalhe: '**** 4521 · Val. 08/27', principal: true },
-          { nome: 'Mastercard · final 8834', detalhe: '**** 8834 · Val. 02/26', principal: false },
-        ].map((c, i) => (
-          <div key={i} className="up-endereco-card">
-            <span className="material-symbols-outlined up-item-icon">credit_card</span>
-            <div className="up-endereco-info">
-              <p className="up-endereco-titulo">{c.nome} {c.principal && <span className="up-badge-principal">Principal</span>}</p>
-              <p className="up-endereco-desc">{c.detalhe}</p>
-            </div>
-            <button className="up-btn-icon"><span className="material-symbols-outlined">edit</span></button>
-          </div>
-        ))}
-        <button className="up-adicionar-btn"><span className="material-symbols-outlined">add_card</span> Adicionar novo cartão</button>
+        <Vazio icon="credit_card" titulo="Nenhum cartão salvo" sub="O pagamento é feito direto à farmácia, na entrega ou na retirada." />
       </div>
     )
 
@@ -167,70 +170,12 @@ export default function UsuarioPage() {
     )
 
     if (s === 'parceiro') {
-      const CAMPOS = [
-        { name: 'nome',        label: 'Nome da farmácia',    type: 'text',  placeholder: 'Ex: Farmácia Central' },
-        { name: 'cnpj',        label: 'CNPJ',                type: 'text',  placeholder: '00.000.000/0001-00' },
-        { name: 'telefone',    label: 'Telefone / WhatsApp', type: 'tel',   placeholder: '(85) 9 9999-9999' },
-        { name: 'email',       label: 'E-mail',              type: 'email', placeholder: 'contato@farmacia.com' },
-        { name: 'endereco',    label: 'Endereço',            type: 'text',  placeholder: 'Rua, número, bairro' },
-        { name: 'cidade',      label: 'Cidade / Estado',     type: 'text',  placeholder: 'Ex: Tauá, CE' },
-        { name: 'responsavel', label: 'Responsável técnico', type: 'text',  placeholder: 'Nome do farmacêutico' },
-        { name: 'crf',         label: 'CRF',                 type: 'text',  placeholder: 'Número do CRF' },
-      ]
       const BENEFICIOS = [
         { icon: 'trending_up',    titulo: 'Mais vendas',       desc: 'Aumente seu alcance local e venda para clientes que ainda não conhecem sua farmácia.' },
         { icon: 'local_shipping', titulo: 'Entregas rápidas',  desc: 'Infraestrutura de entrega já pronta. Você foca em vender, a gente cuida do resto.' },
         { icon: 'payments',       titulo: 'Repasse rápido',    desc: 'Receba o valor das suas vendas em até 2 dias úteis, direto na conta da farmácia.' },
         { icon: 'bar_chart',      titulo: 'Relatórios',        desc: 'Acompanhe vendas, pedidos e desempenho em tempo real pelo painel administrativo.' },
       ]
-
-      if (parceiroEnviado) return (
-        <div className="up-content-inner">
-          <div className="parceiro-sucesso">
-            <span className="material-symbols-outlined parceiro-sucesso-icon">check_circle</span>
-            <h2>Cadastro enviado!</h2>
-            <p>Nossa equipe vai analisar suas informações e entrar em contato em até 2 dias úteis.</p>
-          </div>
-        </div>
-      )
-
-      if (parceiroCadastro) return (
-        <div className="up-content-inner">
-          <h2 className="up-content-title">Cadastro de farmácia</h2>
-          <p className="parceiro-sub">Preencha os dados abaixo e nossa equipe entrará em contato.</p>
-          <div className="parceiro-form">
-            {CAMPOS.map(c => (
-              <div key={c.name} className="parceiro-field">
-                <label>{c.label}</label>
-                <input
-                  type={c.type}
-                  name={c.name}
-                  placeholder={c.placeholder}
-                  value={parceiroForm[c.name] ?? ''}
-                  onChange={e => setParceiroForm(p => ({ ...p, [e.target.name]: e.target.value }))}
-                />
-              </div>
-            ))}
-            <div className="parceiro-field">
-              <label>Horário de funcionamento</label>
-              <textarea
-                name="horario"
-                placeholder="Ex: Seg–Sex 8h–20h, Sáb 8h–14h"
-                rows={3}
-                value={parceiroForm.horario ?? ''}
-                onChange={e => setParceiroForm(p => ({ ...p, horario: e.target.value }))}
-              />
-            </div>
-            <button className="parceiro-btn" onClick={() => setParceiroEnviado(true)}>
-              <span className="material-symbols-outlined">send</span>
-              Enviar cadastro
-            </button>
-            <button className="parceiro-btn-voltar" onClick={() => setParceiroCadastro(false)}>
-              Voltar
-            </button>
-          </div>
-        </div>
-      )
 
       return (
         <div className="up-content-inner">
@@ -253,11 +198,11 @@ export default function UsuarioPage() {
             ))}
           </div>
           <div className="parceiro-cta">
-            <button className="parceiro-btn" onClick={() => setParceiroCadastro(true)}>
+            <button className="parceiro-btn" onClick={virarParceiro}>
               <span className="material-symbols-outlined">storefront</span>
               Quero ser parceiro
             </button>
-            <p className="parceiro-cta-sub">Gratuito para começar. Sem taxas de adesão.</p>
+            <p className="parceiro-cta-sub">A farmácia tem uma conta própria, com outro e-mail. Você vai sair desta conta para criar a nova.</p>
           </div>
         </div>
       )
@@ -267,7 +212,7 @@ export default function UsuarioPage() {
   }
 
   /* ─── MOBILE: lista principal ─── */
-  const MobileLista = () => (
+  const mobileLista = () => (
     <>
       <header className="perfil-header-top">
         <button className="perfil-back" onClick={() => navigate(-1)}>
@@ -279,12 +224,12 @@ export default function UsuarioPage() {
         <div className="perfil-avatar-wrap">
           <img src="/img/weiva/default-avatar.jpg" alt="avatar" className="perfil-avatar" />
         </div>
-        <p className="perfil-nome">Usuario</p>
+        <p className="perfil-nome">{perfil.nome}</p>
       </div>
       <div className="perfil-lista">
         <p className="perfil-grupo-label">MINHA CONTA</p>
         {MENU.map(m => (
-          <button key={m.id} className="perfil-item" onClick={() => setMobileSub(m.id)}>
+          <button key={m.id} className="perfil-item" onClick={() => { setSalvo(null); setMobileSub(m.id) }}>
             <span className="material-symbols-outlined perfil-item-icon">{m.icon}</span>
             <span className="perfil-item-label">{m.label}</span>
             <span className="material-symbols-outlined perfil-chevron">chevron_right</span>
@@ -297,7 +242,7 @@ export default function UsuarioPage() {
           <span className="material-symbols-outlined perfil-chevron">chevron_right</span>
         </button>
         <div className="perfil-divisor" />
-        <button className="perfil-item sair" onClick={() => navigate('/login')}>
+        <button className="perfil-item sair" onClick={sair}>
           <span className="material-symbols-outlined perfil-item-icon">logout</span>
           <span className="perfil-item-label">Sair</span>
           <span className="material-symbols-outlined perfil-chevron">chevron_right</span>
@@ -308,7 +253,7 @@ export default function UsuarioPage() {
   )
 
   /* ─── MOBILE: subpágina ─── */
-  const MobileSub = () => (
+  const mobileSubpagina = () => (
     <>
       <header className="perfil-header-top">
         <button className="perfil-back" onClick={() => setMobileSub(null)}>
@@ -316,7 +261,7 @@ export default function UsuarioPage() {
         </button>
         <h1>{MENU.find(m => m.id === mobileSub)?.label ?? 'Conta'}</h1>
       </header>
-      <div className="up-mobile-sub-wrap"><Conteudo /></div>
+      <div className="up-mobile-sub-wrap">{conteudo(mobileSub)}</div>
       <NavMobileBottom />
     </>
   )
@@ -331,7 +276,7 @@ export default function UsuarioPage() {
         <div className="up-top-bar">
           <div className="up-top-inner">
             <img src="/img/weiva/default-avatar.jpg" alt="avatar" className="up-top-avatar" />
-            <p className="up-top-nome">Usuario</p>
+            <p className="up-top-nome">{perfil.nome}</p>
             <button className="up-editar-foto-btn">
               <span className="material-symbols-outlined">edit</span>
               Editar foto
@@ -348,7 +293,7 @@ export default function UsuarioPage() {
               <button
                 key={m.id}
                 className={`up-sidebar-item ${secao === m.id ? 'ativo' : ''}`}
-                onClick={() => setSecao(m.id)}
+                onClick={() => { setSalvo(null); setSecao(m.id) }}
               >
                 <span className="material-symbols-outlined">{m.icon}</span>
                 {m.label}
@@ -360,7 +305,7 @@ export default function UsuarioPage() {
               Seja um parceiro
             </button>
             <hr className="up-sidebar-hr" />
-            <button className="up-sidebar-item sair" onClick={() => navigate('/login')}>
+            <button className="up-sidebar-item sair" onClick={sair}>
               <span className="material-symbols-outlined">logout</span>
               Sair
             </button>
@@ -368,14 +313,14 @@ export default function UsuarioPage() {
 
           {/* CONTEÚDO */}
           <main className="up-main">
-            <Conteudo />
+            {conteudo(secao)}
           </main>
         </div>
       </div>
 
       {/* ══════════ MOBILE ══════════ */}
       <div className="up-mobile">
-        {mobileSub ? <MobileSub /> : <MobileLista />}
+        {mobileSub ? mobileSubpagina() : mobileLista()}
       </div>
     </>
   )

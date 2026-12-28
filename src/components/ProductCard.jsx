@@ -14,6 +14,7 @@ export default function ProductCard({
   precoOriginal = null,
   receita = false,
   to = '/produto',
+  ...extras
 }) {
   const { addItem } = useCart()
   const { toggleFavorito, isFavorito } = useFavoritos()
@@ -24,12 +25,15 @@ export default function ProductCard({
     : null
 
   const favorito = isFavorito(id)
+  const esgotado = extras.estoque === 0
+  const produto = { id, img, marca, nome, dosagem, farmacia, preco, precoOriginal, receita, ...extras }
+  const cadastrado = Boolean(extras.farmaciaUid) // veio do banco: a página busca pelo id
 
   function handleAdd(e) {
     e.preventDefault()
     e.stopPropagation()
-    if (adicionado) return
-    addItem({ id, img, marca, nome, dosagem, preco, precoOriginal, farmacia })
+    if (adicionado || esgotado) return
+    addItem(produto)
     setAdicionado(true)
     setTimeout(() => setAdicionado(false), 2000)
   }
@@ -37,11 +41,11 @@ export default function ProductCard({
   function handleFavorito(e) {
     e.preventDefault()
     e.stopPropagation()
-    toggleFavorito({ id, img, marca, nome, dosagem, preco, precoOriginal, farmacia, receita })
+    toggleFavorito(produto)
   }
 
   return (
-    <Link to={to} state={{ produto: { id, img, marca, nome, dosagem, farmacia, preco, precoOriginal, receita } }}>
+    <Link to={cadastrado ? `/produto?id=${id}` : to} state={cadastrado ? null : { produto }}>
       <div className={`prod-card ${adicionado ? 'card-adicionado' : ''}`}>
         <div className="img-wrap">
           <img className="prod-img" src={img} alt={nome} />
@@ -84,11 +88,13 @@ export default function ProductCard({
             <div className="prod-price">
               R$ {preco.toFixed(2).replace('.', ',')}
             </div>
+            {esgotado && <div className="prod-esgotado">Esgotado</div>}
           </div>
           <button
             className={`btn-add ${adicionado ? 'btn-add-ok' : ''}`}
             onClick={handleAdd}
-            aria-label="Adicionar ao carrinho"
+            aria-label={esgotado ? 'Produto esgotado' : 'Adicionar ao carrinho'}
+            disabled={esgotado}
           >
             <span className="material-symbols-outlined">
               {adicionado ? 'check' : 'shopping_bag'}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../contexts/AuthContext.jsx'
 import { useCart } from '../contexts/CartContext.jsx'
 import { useCep } from '../contexts/CepContext.jsx'
 import { useNotificacoes } from '../contexts/NotificacoesContext.jsx'
@@ -22,7 +23,10 @@ export default function Header({ showBack = false }) {
   const { totalItens } = useCart()
   const { cidadeCep, abrirModal } = useCep()
   const { naoLidas } = useNotificacoes()
+  const { perfil, painel } = useAuth()
   const navigate = useNavigate()
+  const conta = painel ?? '/perfil'
+  const nomeConta = painel ? 'Meu painel' : perfil?.nome.split(' ')[0]
 
   function toggleMenu() { setMenuAberto(v => !v) }
   function closeMenu() { setMenuAberto(false) }
@@ -104,10 +108,10 @@ export default function Header({ showBack = false }) {
                 {totalItens > 0 && <span className="cart-badge">{totalItens}</span>}
               </button>
             </Link>
-            <Link to="/perfil">
+            <Link to={conta}>
               <button className="btn-action">
-                <span className="material-symbols-outlined">account_circle</span>
-                Entrar
+                <span className="material-symbols-outlined">{painel ? 'storefront' : 'account_circle'}</span>
+                {nomeConta ?? 'Entrar'}
               </button>
             </Link>
           </div>
@@ -148,11 +152,11 @@ export default function Header({ showBack = false }) {
       <nav className={`mobile-menu ${menuAberto ? 'active' : ''}`}>
         <div className="menu-header">
           <img src="/img/weiva/default-avatar.jpg" alt="avatar" />
-          <Link to="/login" onClick={closeMenu}>Fazer Login <span className="material-symbols-outlined">arrow_right</span></Link>
+          <Link to={perfil ? conta : '/login'} onClick={closeMenu}>{nomeConta ?? 'Fazer Login'} <span className="material-symbols-outlined">arrow_right</span></Link>
         </div>
         <div className="menu-nav">
           <ul>
-            <li><Link to="/perfil" onClick={closeMenu}><span className="material-symbols-outlined">account_circle</span> Minha conta</Link></li>
+            <li><Link to={conta} onClick={closeMenu}><span className="material-symbols-outlined">account_circle</span> Minha conta</Link></li>
             <li>
               <Link to="/notificacoes" onClick={closeMenu}>
                 <span className="material-symbols-outlined">notifications_active</span> Notificações

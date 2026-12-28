@@ -553,3 +553,14 @@
 }
 
 .ck-empty-btn:hover { background: var(--red-hover); }
+
+/* ── pedido ── */
+.ck-farmacia { font-size: 13px; color: #777; margin: 14px 0 10px; }
+.ck-farmacia strong { color: #111; }
+.ck-farmacia a { color: var(--red); font-weight: 700; margin-left: 4px; }
+.ck-receita { font-size: 12px; font-weight: 600; color: var(--red); margin-bottom: 8px; }
+.ck-contato span { font-size: 12px; font-weight: 700; color: #555; }
+.ck-endereco { font-size: 14px; color: #111; margin-bottom: 12px; overflow-wrap: anywhere; }
+.ck-ok { color: #16a34a; }
+.ck-empty-sub { font-size: 13px; color: #777; }
+.ck-btn-confirmar:disabled { opacity: 0.6; cursor: default; }
