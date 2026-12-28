@@ -2,8 +2,10 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  font-family: Arial, sans-serif;
 }
+
+/* sem ::before aqui: ele herda a fonte do elemento, e é nele que o Font Awesome desenha o ícone */
+* { font-family: Arial, sans-serif; }
 
 :root {
   --red: #c11515;
@@ -959,10 +961,6 @@ button {
   .farmacia-card { flex: 0 0 110px; flex-shrink: 0; }
 }
 .login-main {
-  background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.6)), url('/img/weiva/background.png');
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
   display: flex;
   min-height: 100dvh;
   width: 100%;
@@ -974,46 +972,16 @@ button {
   to { opacity: 1; transform: translateY(0); }
 }
 
-.container-left, .container-right {
-  width: 50%;
-  min-height: 100dvh;
-}
-
 .container-left {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   color: white;
-  padding: 20px 20px 20px 70px;
-  gap: 15px;
 }
 
 .container-left img {
   width: 65%;
   filter: drop-shadow(0 2px 5px rgba(0,0,0,1.5));
 }
-
-.container-left h1 { font-size: 230%; }
-.container-left h1 > span { color: #cc0000; }
-
-.descr-container {
-  gap: 10px;
-  display: flex;
-  flex-direction: column;
-}
-
-.desc {
-  display: flex; gap: 10px;
-  align-items: center; color: white;
-}
-
-.desc span {
-  color: white; font-size: 1.4rem;
-  background-color: #cc0000;
-  padding: 10px; border-radius: 8px;
-}
-
-.desc em { color: rgb(222,0,0); font-style: normal; font-weight: 800; }
 
 .container-right {
   display: flex;
@@ -1025,8 +993,6 @@ button {
 
 .form-box {
   background-color: white;
-  box-shadow: 0 5px 20px rgba(0,0,0,0.7);
-  width: 350px;
   padding: 25px;
   border-radius: 15px;
   transition: opacity 0.3s;
@@ -1124,10 +1090,7 @@ button.login:hover { transform: scale(1.05); background: red; }
     order: 2;
     align-items: center;
   }
-  .form-box {
-    box-shadow: none;
-    width: 100%;
-  }
+  .form-box { width: 100%; }
   .form-box h1 { font-size: 16px; }
 }
 .cart-page {
@@ -4225,6 +4188,79 @@ button.login:hover { transform: scale(1.05); background: red; }
   color: var(--red); font-size: 13px; font-weight: 600; cursor: pointer;
 }
 button.login:disabled, .gglogin:disabled, .btn-primary:disabled { opacity: 0.6; cursor: default; transform: none; }
+
+/* Login no computador: a marca à esquerda, o formulário à direita */
+@media (min-width: 769px) {
+  .login-main { background: linear-gradient(160deg, #8f0b0b, #d41212); animation: none; }
+
+  .container-left {
+    position: sticky; top: 0;
+    width: 57%; height: 100dvh;
+    margin-right: -40px; /* segue por baixo do canto arredondado do formulário */
+  }
+  .container-left img { width: 210px; margin: 34px 0 0 52px; }
+  .container-left h1 {
+    margin: 18px 52px 0 56px;
+    font-size: clamp(28px, 3.3vw, 56px); line-height: 1.15; letter-spacing: -0.02em;
+  }
+  .container-left h1 > span {
+    display: inline-block; padding: 0 0.35em 0.05em;
+    background: white; color: var(--red); border-radius: 999px;
+  }
+  .container-left::after {
+    content: ''; order: 1; flex: 1; min-height: 0; margin: 6px 56px 0 16px;
+    background: url('/img/weiva/entregadorw.png') bottom center / contain no-repeat;
+  }
+
+  .descr-container {
+    position: relative; order: 2; /* na frente do entregador, como um balcão */
+    display: grid; gap: 14px 18px;
+    padding: 20px 64px 20px 32px; background: #740808;
+  }
+  .desc { display: flex; align-items: center; gap: 10px; }
+  .desc span { flex-shrink: 0; width: 24px; text-align: center; font-size: 18px; }
+  .desc h3 { font-size: 12.5px; line-height: 1.4; font-weight: 400; color: rgba(255,255,255,0.8); }
+  .desc em { font-style: normal; font-weight: 700; color: white; }
+
+  .container-right {
+    position: relative; flex: 1; min-height: 100dvh; padding: 40px;
+    background: white; border-radius: 40px 0 0 40px;
+  }
+  .form-box { width: 400px; max-width: 100%; padding: 0; }
+  .form-box h1 { margin-bottom: 28px; font-size: 32px; letter-spacing: -0.02em; color: #0f172a; }
+  .form-box form { gap: 16px; }
+  .form-box .lg-campos { gap: 16px 14px; }
+  .lg-campo span { margin: 0 0 7px 18px; color: #334155; }
+  .form-box input {
+    height: 48px; padding: 0 18px; font-size: 15px;
+    background: #f6f7f9; border: 1.5px solid #e5e7eb; border-radius: 999px;
+  }
+  .form-box input:focus { background: white; border-color: var(--red); box-shadow: 0 0 0 4px rgba(193,21,21,0.12); }
+
+  .lg-tipos { gap: 0; padding: 4px; margin-bottom: 22px; background: #f1f2f4; border-radius: 999px; }
+  .lg-tipo { border: none; border-radius: 999px; background: none; transition: background 0.2s, color 0.2s; }
+  .lg-tipo.ativo { background: var(--red); color: white; }
+
+  .lg-link { align-self: flex-end; margin: -4px 18px 0 0; }
+  button.login, .gglogin { height: 50px; border-radius: 999px; font-size: 15px; }
+  button.login { margin-top: 4px; font-weight: 700; background: var(--red); }
+  .gglogin { border: 1.5px solid #e5e7eb; gap: 10px; }
+  .gglogin img { width: 22px; }
+  button.login:hover, .gglogin:hover { transform: none; }
+  button.login:hover { background: var(--red-hover); }
+  .gglogin:hover { background: #f6f7f9; }
+  .form-box .msg-erro, .form-box .msg-ok { padding: 11px 18px; border-radius: 16px; }
+  .form-box .divider { gap: 12px; font-size: 12px; color: #64748b; }
+  .form-box .line { background: #e5e7eb; }
+  .toggle { justify-content: center; gap: 6px; margin-top: 22px; color: #475569; }
+  .toggle a { color: var(--red); }
+  .toggle a:hover, .lg-link:hover { text-decoration: underline; }
+}
+@media (min-width: 1000px) { .descr-container { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1340px) { .descr-container { grid-template-columns: repeat(4, auto); } }
+@media (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+  .container-left::after { animation: fadeIn 0.8s ease; }
+}
 
 /* Vitrine */
 .farmacia-inicial { font-size: 30px; font-weight: 800; color: var(--red); }

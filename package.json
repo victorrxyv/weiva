@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:emulador": "vite --mode emulador",
+    "exemplos": "node ferramentas/farmacias-exemplo.mjs",
     "emulador:superadmin": "node ferramentas/superadmin-emulador.mjs",
     "build": "vite build",
     "preview": "vite preview"
